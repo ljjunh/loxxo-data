@@ -1,0 +1,14 @@
+// 추첨 직후 수집 워크플로를 정시에 실행시키는 Cloudflare Worker (src/index.js)
+// 비밀값: GITHUB_TOKEN (loxxo-data의 Actions 쓰기 권한만 있는 fine-grained 토큰) — `wrangler secret put GITHUB_TOKEN`
+// cron은 UTC. 토 11~14시 UTC = 토 20:00~23:50 KST 10분마다 / 일요일(UTC)은 1시간마다 예비
+{
+  "name": "loxxo-collect-trigger",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "triggers": {
+    "crons": ["*/10 11-14 * * SAT", "0 * * * SUN"]
+  },
+  "observability": { "enabled": true }
+}
