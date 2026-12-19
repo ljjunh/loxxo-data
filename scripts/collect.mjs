@@ -28,7 +28,25 @@ try {
 const list = json?.data?.list;
 if (!Array.isArray(list)) fail(`data.list가 없음: ${body.slice(0, 200)}`);
 
-const draws = list.map(toDraw).sort((a, b) => a.round - b.round);
+const allDraws = list.map(toDraw).sort((a, b) => a.round - b.round);
+
+// 추첨 직후(토 20:35~)엔 번호만 먼저 나오고 당첨금이 집계 중인 채로 온다.
+// - 등수별 당첨금이 전부 0: 집계 전
+// - 1등 당첨자 0명: 이월일 수도 있지만 1등만 늦게 채워지는 중간 상태와 구별이 안 됨 → 이월로 잘못 저장하지 않게 기다림
+// 추첨 다음 날(일) 06:00 KST까지는 그 회차부터 건너뛰고 성공으로 끝낸다(다음 실행 때 다시).
+// 그 뒤에는 그대로 받아 아래 검증으로 판단 → 이상하면 실패 메일 (일 07:00 GitHub 예약 실행이 잡음)
+const DAY = 24 * 60 * 60 * 1000;
+function isPrizePending(draw) {
+  const drawn = Date.parse(`${draw.drawDate}T00:00:00Z`);
+  if (Number.isNaN(drawn) || new Date(drawn).getUTCDay() !== 6) return false; // 날짜가 이상하면 검증에서 실패시킴
+  const tallying = draw.prizes.every((p) => p === 0) || draw.winners[0] === 0;
+  return tallying && Date.now() < Date.parse(`${draw.drawDate}T06:00:00+09:00`) + DAY;
+}
+const firstPending = allDraws.findIndex(isPrizePending);
+const draws = firstPending >= 0 ? allDraws.slice(0, firstPending) : allDraws;
+if (firstPending >= 0) {
+  console.log(`${allDraws[firstPending].round}회 당첨금 집계 중(또는 1등 0명 확인 대기) — 다음 실행 때 다시 받음`);
+}
 
 // latestRound 바로 다음부터 빈 회차 없이 이어져야 한다
 draws.forEach((draw, i) => {
